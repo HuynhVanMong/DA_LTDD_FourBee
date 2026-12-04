@@ -1,6 +1,8 @@
 package vn.nhom.tracnghiem.dieu_huong
 
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.lifecycle.viewmodel.compose.viewModel
+import vn.nhom.tracnghiem.mo_hinh_man_hinh.*
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -58,56 +60,66 @@ object DuongDan {
 fun BoDieuHuong() {
 
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = DuongDan.DANG_NHAP) {
-        composable(DuongDan.DANG_NHAP) { ManHinhDangNhap(navController) }
-        composable(DuongDan.DANG_KY) { ManHinhDangKy(navController) }
-        composable(DuongDan.THONG_TIN_CA_NHAN) { ManHinhThongTinCaNhan(navController) }
-        composable(DuongDan.DOI_MAT_KHAU) { ManHinhDoiMatKhau(navController) }
-        composable(DuongDan.QUAN_LY_NGUOI_DUNG) { ManHinhQuanLyNguoiDung(navController) }
-        composable(DuongDan.THONG_KE_ADMIN) { ManHinhThongKeAdmin(navController) }
-        composable(DuongDan.XEP_HANG_THANG) { ManHinhXepHangThang(navController) }
-        composable(DuongDan.QUAN_LY_CHU_DE) { ManHinhQuanLyChuDe(navController) }
-        composable(DuongDan.SUA_CHU_DE) { ve ->
-            val ma = ve.arguments?.getString("ma")?.toIntOrNull() ?: 0
-            ManHinhSuaChuDe(navController, ma)
+    val taiKhoan: TaiKhoanViewModel = viewModel()
+    val quanTri: QuanTriViewModel = viewModel()
+    val baiLam: BaiLamViewModel = viewModel()
+    val lichSu: LichSuViewModel = viewModel()
+    val thiDau: ThiDauViewModel = viewModel()
+    CompositionLocalProvider(
+        LocalTaiKhoan provides taiKhoan, LocalQuanTri provides quanTri,
+        LocalBaiLam provides baiLam, LocalLichSu provides lichSu, LocalThiDau provides thiDau
+    ) {
+        NavHost(navController = navController, startDestination = DuongDan.DANG_NHAP) {
+            composable(DuongDan.DANG_NHAP) { ManHinhDangNhap(navController) }
+            composable(DuongDan.DANG_KY) { ManHinhDangKy(navController) }
+            composable(DuongDan.THONG_TIN_CA_NHAN) { ManHinhThongTinCaNhan(navController) }
+            composable(DuongDan.DOI_MAT_KHAU) { ManHinhDoiMatKhau(navController) }
+            composable(DuongDan.QUAN_LY_NGUOI_DUNG) { ManHinhQuanLyNguoiDung(navController) }
+            composable(DuongDan.THONG_KE_ADMIN) { ManHinhThongKeAdmin(navController) }
+            composable(DuongDan.XEP_HANG_THANG) { ManHinhXepHangThang(navController) }
+            composable(DuongDan.QUAN_LY_CHU_DE) { ManHinhQuanLyChuDe(navController) }
+            composable(DuongDan.SUA_CHU_DE) { ve ->
+                val ma = ve.arguments?.getString("ma")?.toIntOrNull() ?: 0
+                ManHinhSuaChuDe(navController, ma)
+            }
+            composable(DuongDan.QUAN_LY_CAU_HOI) { ManHinhQuanLyCauHoi(navController) }
+            composable(DuongDan.SUA_CAU_HOI) { ve ->
+                val ma = ve.arguments?.getString("ma")?.toIntOrNull() ?: 0
+                ManHinhSuaCauHoi(navController, ma)
+            }
+            composable(DuongDan.QUAN_LY_BO_DE) { ManHinhQuanLyBoDe(navController) }
+            composable(DuongDan.SUA_BO_DE) { ve ->
+                val ma = ve.arguments?.getString("ma")?.toIntOrNull() ?: 0
+                ManHinhSuaBoDe(navController, ma)
+            }
+            composable(DuongDan.DANH_SACH_BO_DE) { ManHinhDanhSachBoDe(navController) }
+            composable(DuongDan.CHI_TIET_BO_DE) { ve ->
+                val ma = ve.arguments?.getString("ma")?.toIntOrNull() ?: 0
+                ManHinhChiTietBoDe(navController, ma)
+            }
+            composable(DuongDan.DANH_GIA_BINH_LUAN) { ve ->
+                val ma = ve.arguments?.getString("ma")?.toIntOrNull() ?: 0
+                ManHinhDanhGiaBinhLuan(navController, ma)
+            }
+            composable(DuongDan.LAM_BAI) { ManHinhLamBai(navController) }
+            composable(DuongDan.DANH_SACH_CAU_HOI) { ManHinhDanhSachCauHoi(navController) }
+            composable(DuongDan.XAC_NHAN_NOP) { ManHinhXacNhanNop(navController) }
+            composable(DuongDan.KET_QUA) { ManHinhKetQua(navController) }
+            composable(DuongDan.CHI_TIET_KET_QUA) { ManHinhChiTietKetQua(navController) }
+            composable(DuongDan.LICH_SU_LAM_BAI) { ManHinhLichSuLamBai(navController) }
+            composable(DuongDan.CHI_TIET_LICH_SU) { ve ->
+                val ma = ve.arguments?.getString("ma")?.toIntOrNull() ?: 0
+                ManHinhChiTietLichSu(navController, ma)
+            }
+            composable(DuongDan.CHON_CHE_DO) { ManHinhChonCheDo(navController) }
+            composable(DuongDan.MOI_THI_DOI_KHANG) { ManHinhMoiThiDoiKhang(navController) }
+            composable(DuongDan.DANH_SACH_LOI_MOI) { ManHinhDanhSachLoiMoi(navController) }
+            composable(DuongDan.TAO_PHONG) { ManHinhTaoPhong(navController) }
+            composable(DuongDan.VAO_PHONG) { ManHinhVaoPhong(navController) }
+            composable(DuongDan.PHONG_CHO) { ManHinhPhongCho(navController) }
+            composable(DuongDan.THI_DAU) { ManHinhThiDau(navController) }
+            composable(DuongDan.XEP_HANG_PHONG) { ManHinhXepHangPhong(navController) }
+            composable(DuongDan.TRANG_CHU) { ManHinhTrangChu(navController) }
         }
-        composable(DuongDan.QUAN_LY_CAU_HOI) { ManHinhQuanLyCauHoi(navController) }
-        composable(DuongDan.SUA_CAU_HOI) { ve ->
-            val ma = ve.arguments?.getString("ma")?.toIntOrNull() ?: 0
-            ManHinhSuaCauHoi(navController, ma)
-        }
-        composable(DuongDan.QUAN_LY_BO_DE) { ManHinhQuanLyBoDe(navController) }
-        composable(DuongDan.SUA_BO_DE) { ve ->
-            val ma = ve.arguments?.getString("ma")?.toIntOrNull() ?: 0
-            ManHinhSuaBoDe(navController, ma)
-        }
-        composable(DuongDan.DANH_SACH_BO_DE) { ManHinhDanhSachBoDe(navController) }
-        composable(DuongDan.CHI_TIET_BO_DE) { ve ->
-            val ma = ve.arguments?.getString("ma")?.toIntOrNull() ?: 0
-            ManHinhChiTietBoDe(navController, ma)
-        }
-        composable(DuongDan.DANH_GIA_BINH_LUAN) { ve ->
-            val ma = ve.arguments?.getString("ma")?.toIntOrNull() ?: 0
-            ManHinhDanhGiaBinhLuan(navController, ma)
-        }
-        composable(DuongDan.LAM_BAI) { ManHinhLamBai(navController) }
-        composable(DuongDan.DANH_SACH_CAU_HOI) { ManHinhDanhSachCauHoi(navController) }
-        composable(DuongDan.XAC_NHAN_NOP) { ManHinhXacNhanNop(navController) }
-        composable(DuongDan.KET_QUA) { ManHinhKetQua(navController) }
-        composable(DuongDan.CHI_TIET_KET_QUA) { ManHinhChiTietKetQua(navController) }
-        composable(DuongDan.LICH_SU_LAM_BAI) { ManHinhLichSuLamBai(navController) }
-        composable(DuongDan.CHI_TIET_LICH_SU) { ve ->
-            val ma = ve.arguments?.getString("ma")?.toIntOrNull() ?: 0
-            ManHinhChiTietLichSu(navController, ma)
-        }
-        composable(DuongDan.CHON_CHE_DO) { ManHinhChonCheDo(navController) }
-        composable(DuongDan.MOI_THI_DOI_KHANG) { ManHinhMoiThiDoiKhang(navController) }
-        composable(DuongDan.DANH_SACH_LOI_MOI) { ManHinhDanhSachLoiMoi(navController) }
-        composable(DuongDan.TAO_PHONG) { ManHinhTaoPhong(navController) }
-        composable(DuongDan.VAO_PHONG) { ManHinhVaoPhong(navController) }
-        composable(DuongDan.PHONG_CHO) { ManHinhPhongCho(navController) }
-        composable(DuongDan.THI_DAU) { ManHinhThiDau(navController) }
-        composable(DuongDan.XEP_HANG_PHONG) { ManHinhXepHangPhong(navController) }
-        composable(DuongDan.TRANG_CHU) { ManHinhTrangChu(navController) }
     }
 }

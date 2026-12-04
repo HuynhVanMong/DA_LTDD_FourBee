@@ -1,35 +1,43 @@
 package vn.nhom.tracnghiem.giao_dien.bai_lam
 
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.navigation.NavHostController
-import vn.nhom.tracnghiem.du_lieu_mau.DuLieuMau
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import vn.nhom.tracnghiem.api.*
+import vn.nhom.tracnghiem.mo_hinh_man_hinh.*
+import vn.nhom.tracnghiem.du_lieu_mau.*
+import vn.nhom.tracnghiem.dieu_huong.DuongDan
 import vn.nhom.tracnghiem.thanh_phan.KhungManHinh
+
 
 @Composable
 fun ManHinhDanhSachCauHoi(navController: NavHostController) {
-    val ds = DuLieuMau.layCauHoiDangLam()
+    val vm = LocalBaiLam.current
     KhungManHinh("Danh sách câu hỏi", navController) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).padding(16.dp)) {
-            Text("Chọn số câu để quay lại làm bài")
-            Text("Đã trả lời: ${ds.count { DuLieuMau.dapAnDaChon.containsKey(it.ma) }}/${ds.size}")
-            Spacer(Modifier.height(12.dp))
-            LazyVerticalGrid(columns = GridCells.Fixed(5), verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(ds) { viTri, cau ->
-                    val daTraLoi = DuLieuMau.dapAnDaChon.containsKey(cau.ma)
-                    Button(onClick = {
-                        DuLieuMau.viTriCau = viTri
-                        navController.popBackStack()
-                    }, colors = ButtonDefaults.buttonColors(
-                        containerColor = if (daTraLoi) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
-                    ), contentPadding = PaddingValues(0.dp)) { Text("${viTri + 1}") }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(pad)
+                .verticalScroll(rememberScrollState())
+                .padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Đã trả lời ${vm.luaChon.size}/${vm.danhSachCauHoi.size} câu")
+            vm.danhSachCauHoi.forEachIndexed { i, c ->
+                OutlinedButton(
+                    onClick = { vm.viTri = i; navController.popBackStack() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Câu ${i + 1}: ${if (vm.luaChon.containsKey(c.soLon("ma_cau_hoi"))) "✓ Đã trả lời" else "Chưa trả lời"}")
                 }
             }
         }

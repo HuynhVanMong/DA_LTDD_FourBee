@@ -1,75 +1,107 @@
 package vn.nhom.tracnghiem.giao_dien.quan_tri
 
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.navigation.NavHostController
-import vn.nhom.tracnghiem.du_lieu_mau.CauHoi
-import vn.nhom.tracnghiem.du_lieu_mau.DuLieuMau
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import vn.nhom.tracnghiem.api.*
+import vn.nhom.tracnghiem.mo_hinh_man_hinh.*
+import vn.nhom.tracnghiem.du_lieu_mau.*
+import vn.nhom.tracnghiem.dieu_huong.DuongDan
 import vn.nhom.tracnghiem.thanh_phan.KhungManHinh
+
 
 @Composable
 fun ManHinhSuaCauHoi(navController: NavHostController, ma: Int) {
+    val vm = LocalQuanTri.current;
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { vm.taiChuDe(true); vm.taiCauHoi() }
     val cu = DuLieuMau.cauHoi.firstOrNull { it.ma == ma }
+    var chu by remember(ma) { mutableIntStateOf(cu?.maChuDe ?: 1) }
     var noiDung by remember(ma) { mutableStateOf(cu?.noiDung ?: "") }
-    var a by remember(ma) { mutableStateOf(cu?.phuongAn?.getOrNull(0) ?: "") }
-    var b by remember(ma) { mutableStateOf(cu?.phuongAn?.getOrNull(1) ?: "") }
-    var c by remember(ma) { mutableStateOf(cu?.phuongAn?.getOrNull(2) ?: "") }
-    var d by remember(ma) { mutableStateOf(cu?.phuongAn?.getOrNull(3) ?: "") }
-    var dapAn by remember(ma) { mutableStateOf(cu?.dapAnDung ?: 0) }
-    var maChuDe by remember(ma) { mutableStateOf(cu?.maChuDe ?: 1) }
-    var doKho by remember(ma) { mutableStateOf(cu?.doKho ?: "Dễ") }
-    var thongBao by remember { mutableStateOf("") }
-    KhungManHinh(if (ma == 0) "Thêm câu hỏi" else "Sửa câu hỏi", navController) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(noiDung, { noiDung = it }, label = { Text("Nội dung câu hỏi") }, modifier = Modifier.fillMaxWidth())
-            Text("Chọn chủ đề", style = MaterialTheme.typography.titleSmall)
-            DuLieuMau.chuDe.forEach { cd ->
+    var kho by remember(ma) { mutableStateOf(cu?.doKho ?: "Dễ") }
+    var diem by remember(ma) { mutableStateOf("10") }
+    val phuongAn =
+        remember(ma) { mutableStateListOf(*(Array(4) { i -> cu?.phuongAn?.getOrNull(i) ?: "" })) }
+    var dung by remember(ma) { mutableIntStateOf((cu?.dapAnDung ?: 0).coerceIn(0, 3)) }
+    var tb by remember { mutableStateOf("") }
+    LaunchedEffect(vm.danhSachCauHoi) {
+        if (ma > 0) {
+            val g = vm.danhSachCauHoi.firstOrNull { it.so("ma_cau_hoi") == ma }
+            if (g != null) diem = "${g.so("diem_so")}"
+        }
+    }
+    KhungManHinh(if (ma > 0) "Sửa câu hỏi" else "Thêm câu hỏi", navController) { pad ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(pad)
+                .verticalScroll(rememberScrollState())
+                .padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Chủ đề", style = MaterialTheme.typography.titleMedium)
+            DuLieuMau.chuDe.forEach { c ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = maChuDe == cd.ma, onClick = { maChuDe = cd.ma })
-                    Text("${cd.ten} – ${cd.capHoc}")
+                    RadioButton(
+                        selected = chu == c.ma,
+                        onClick = { chu = c.ma }); Text(c.ten)
                 }
             }
-            Text("Bốn đáp án", style = MaterialTheme.typography.titleSmall)
-            OutlinedTextField(a, { a = it }, label = { Text("Đáp án A") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(b, { b = it }, label = { Text("Đáp án B") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(c, { c = it }, label = { Text("Đáp án C") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(d, { d = it }, label = { Text("Đáp án D") }, modifier = Modifier.fillMaxWidth())
-            Text("Chọn đáp án đúng")
-            listOf("A", "B", "C", "D").forEachIndexed { i, chu ->
+            OutlinedTextField(
+                noiDung,
+                { noiDung = it },
+                label = { Text("Nội dung câu hỏi") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text("Đáp án đúng: chọn nút tròn")
+            for (i in 0..3) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = dapAn == i, onClick = { dapAn = i })
-                    Text("Phương án $chu")
+                    RadioButton(selected = dung == i, onClick = { dung = i })
+                    OutlinedTextField(
+                        phuongAn[i],
+                        { phuongAn[i] = it },
+                        label = { Text("${'A' + i}") },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
-            Text("Độ khó")
-            listOf("Dễ", "Vừa", "Khó").forEach { kho ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = doKho == kho, onClick = { doKho = kho })
-                    Text(kho)
+            Row {
+                listOf("Dễ", "Vừa", "Khó").forEach { m ->
+                    TextButton(onClick = {
+                        kho = m
+                    }) { Text(if (kho == m) "✓$m" else m) }
                 }
             }
+            OutlinedTextField(
+                diem,
+                { diem = it },
+                label = { Text("Điểm mỗi câu") },
+                modifier = Modifier.fillMaxWidth()
+            )
             Button(onClick = {
-                if (noiDung.isBlank() || listOf(a,b,c,d).any { it.isBlank() }) {
-                    thongBao = "Cần nhập câu hỏi và đủ bốn đáp án"
-                } else {
-                    val moi = CauHoi(if (ma == 0) (DuLieuMau.cauHoi.maxOfOrNull { it.ma } ?: 0) + 1 else ma,
-                        maChuDe, noiDung, listOf(a,b,c,d), dapAn, doKho)
-                    if (ma == 0) DuLieuMau.cauHoi.add(moi)
-                    else {
-                        val i = DuLieuMau.cauHoi.indexOfFirst { it.ma == ma }
-                        if (i >= 0) DuLieuMau.cauHoi[i] = moi
-                    }
-                    navController.popBackStack()
+                scope.launch {
+                    if (vm.luuCauHoi(
+                            ma,
+                            chu,
+                            noiDung,
+                            kho,
+                            diem.toIntOrNull() ?: 10,
+                            phuongAn.toList(),
+                            dung
+                        )
+                    ) navController.popBackStack() else tb = vm.loi
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("Lưu câu hỏi") }
-            Text(thongBao)
+            Text(tb)
         }
     }
 }
