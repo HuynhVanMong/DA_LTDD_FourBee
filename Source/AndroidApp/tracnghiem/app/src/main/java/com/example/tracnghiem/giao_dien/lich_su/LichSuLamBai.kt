@@ -1,50 +1,64 @@
 package vn.nhom.tracnghiem.giao_dien.lich_su
 
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.navigation.NavHostController
-import vn.nhom.tracnghiem.du_lieu_mau.DuLieuMau
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import vn.nhom.tracnghiem.api.*
+import vn.nhom.tracnghiem.mo_hinh_man_hinh.*
+import vn.nhom.tracnghiem.du_lieu_mau.*
 import vn.nhom.tracnghiem.dieu_huong.DuongDan
 import vn.nhom.tracnghiem.thanh_phan.KhungManHinh
 
+
 @Composable
 fun ManHinhLichSuLamBai(navController: NavHostController) {
-    var tenChuDe by remember { mutableStateOf("Tất cả") }
-    val ds = DuLieuMau.lichSu.filter { luot ->
-        tenChuDe == "Tất cả" || DuLieuMau.layChuDe(DuLieuMau.layBoDe(luot.maBoDe)?.maChuDe ?: 0)?.ten == tenChuDe
-    }
+    val vm = LocalLichSu.current;
+    val quan = LocalQuanTri.current;
+    val scope = rememberCoroutineScope()
+    var chu by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) { quan.taiChuDe(); vm.taiLichSu() }
     KhungManHinh("Lịch sử làm bài", navController, hienThanhDuoi = true) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).padding(12.dp)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(pad)
+                .verticalScroll(rememberScrollState())
+                .padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Text("Lọc theo chủ đề", style = MaterialTheme.typography.titleMedium)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Tất cả", "Toán", "Ngữ văn", "Vật lý").forEach { ten ->
-                    FilterChip(selected = tenChuDe == ten, onClick = { tenChuDe = ten }, label = { Text(ten) })
-                }
+            TextButton(onClick = {
+                chu = 0; scope.launch { vm.taiLichSu() }
+            }) { Text(if (chu == 0L) "✓ Tất cả" else "Tất cả") }
+            DuLieuMau.chuDe.forEach { c ->
+                TextButton(onClick = {
+                    chu = c.ma.toLong(); scope.launch { vm.taiLichSu(chu) }
+                }) { Text(if (chu == c.ma.toLong()) "✓ ${c.ten}" else c.ten) }
             }
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(ds) { luot ->
-                    val de = DuLieuMau.layBoDe(luot.maBoDe)
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(de?.ten ?: "Bộ đề đã xóa", style = MaterialTheme.typography.titleMedium)
-                            Text("Số câu đúng: ${luot.soCauDung} · Sai: ${luot.soCauSai}")
-                            Text("Thời gian: ${luot.thoiGianGiay} giây · Điểm minh họa: ${luot.soCauDung}")
-                            TextButton(onClick = { navController.navigate(DuongDan.chiTietLichSu(luot.ma)) }) {
-                                Text("Xem chi tiết / Làm lại")
-                            }
+            vm.lichSu.forEach { r ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(r.xau("ten_bo_de"), style = MaterialTheme.typography.titleMedium)
+                        Text("Đúng ${r.so("so_cau_dung")}/${r.so("tong_so_cau")} • Điểm ${r.so("diem_bai")}")
+                        Text("Thời gian: ${r.soLon("thoi_gian_hoan_thanh_ms") / 1000}s – ${r.xau("nop_luc")}")
+                        TextButton(onClick = { navController.navigate(DuongDan.chiTietLichSu(r.so("ma_bai_lam"))) }) {
+                            Text(
+                                "Chi tiết / Làm lại"
+                            )
                         }
                     }
                 }
-                if (ds.isEmpty()) item { Text("Chưa có lịch sử cho chủ đề này") }
             }
+            if (vm.loi.isNotBlank()) Text(vm.loi, color = MaterialTheme.colorScheme.error)
         }
     }
 }

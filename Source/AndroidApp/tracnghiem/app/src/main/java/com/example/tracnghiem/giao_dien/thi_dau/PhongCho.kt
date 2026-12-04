@@ -1,51 +1,94 @@
 package vn.nhom.tracnghiem.giao_dien.thi_dau
 
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.navigation.NavHostController
-import vn.nhom.tracnghiem.du_lieu_mau.DuLieuMau
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import vn.nhom.tracnghiem.api.*
+import vn.nhom.tracnghiem.mo_hinh_man_hinh.*
+import vn.nhom.tracnghiem.du_lieu_mau.*
 import vn.nhom.tracnghiem.dieu_huong.DuongDan
 import vn.nhom.tracnghiem.thanh_phan.KhungManHinh
 
+
 @Composable
 fun ManHinhPhongCho(navController: NavHostController) {
-    val cheDo = if (DuLieuMau.soNguoiTrongPhong == 2) "Đối kháng" else DuLieuMau.kieuPhong
-    KhungManHinh("Phòng chờ thi đấu", navController) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("MÃ PHÒNG: ${DuLieuMau.maPhong}", style = MaterialTheme.typography.headlineSmall)
-            Text("Chế độ hiện tại: $cheDo")
-            Text("Thành viên: ${DuLieuMau.soNguoiTrongPhong}/${DuLieuMau.soNguoiToiDa}")
-            Text("Bộ đề: ${DuLieuMau.layBoDe(DuLieuMau.maBoDeDangLam)?.ten ?: "Bộ đề"}")
-            Text("Thời lượng: ${DuLieuMau.layBoDe(DuLieuMau.maBoDeDangLam)?.thoiGianPhut ?: 5} phút")
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text("1. ${DuLieuMau.tenDangNhap} (Chủ phòng)")
-                    if (DuLieuMau.soNguoiTrongPhong >= 2) Text("2. Khách mời mẫu")
-                    if (DuLieuMau.soNguoiTrongPhong >= 3) Text("3. Học sinh mẫu 3")
-                    //Text("Danh sách chỉ minh họa; phòng thật cần lấy từ server.")
+    val vm = LocalThiDau.current;
+    val bai = LocalBaiLam.current;
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(vm.maPhong) {
+        while (vm.maPhong > 0L) {
+            vm.taiPhong(); delay(2500)
+        }
+    }
+    val p = vm.thongTinPhong
+    val thanhVien = p.mang("thanh_vien")
+    var daSanSang by remember(vm.maPhong) { mutableStateOf(false) }
+    KhungManHinh("Phòng chờ", navController) { pad ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(pad)
+                .verticalScroll(rememberScrollState())
+                .padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                "Mã phòng: ${p.xau("ma_phong_chu")}",
+                style = MaterialTheme.typography.headlineSmall
+            )
+            Text("Trạng thái: ${p.xau("trang_thai")}")
+            Text("Thành viên: ${p.so("so_nguoi_hien_tai")}/${p.so("so_nguoi_toi_da")}")
+            Text("Bộ đề mã ${p.so("ma_bo_de")}")
+            Text("Chế độ: ${if (p.so("so_nguoi_hien_tai") == 2) "Đối kháng" else "Nhóm"}")
+            thanhVien.forEachIndexed { i, t ->
+                Card(Modifier.fillMaxWidth()) {
+                    Text(
+                        "${i + 1}. ${
+                            t.xau(
+                                "ho_ten"
+                            )
+                        } – ${if (t.dung("san_sang")) "Đã sẵn sàng" else "Chưa sẵn sàng"}",
+                        Modifier.padding(12.dp)
+                    )
                 }
             }
-            Row {
-                Switch(checked = DuLieuMau.sanSang, onCheckedChange = { DuLieuMau.sanSang = it })
-                Text(if (DuLieuMau.sanSang) "Đã sẵn sàng" else "Chưa sẵn sàng", modifier = Modifier.padding(12.dp))
-            }
-            if (DuLieuMau.soNguoiTrongPhong < DuLieuMau.soNguoiToiDa) {
-                OutlinedButton(onClick = { DuLieuMau.soNguoiTrongPhong++ }, modifier = Modifier.fillMaxWidth()) {
-                    Text("+ Thêm một người giả lập")
+            Button(
+                onClick = {
+                    scope.launch {
+                        if (vm.sanSang(!daSanSang)) daSanSang = !daSanSang
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (daSanSang) "Bỏ sẵn sàng" else "Tôi đã sẵn sàng") }
+            if (p.soLon("ma_chu_phong") == PhienDangNhap.maTaiKhoan && p.xau("trang_thai") == "CHO")
+                OutlinedButton(
+                    onClick = { scope.launch { vm.batDau() } },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Chủ phòng: Bắt đầu thi") }
+            if (p.xau("trang_thai") == "DANG_THI") Button(onClick = {
+                scope.launch {
+                    if (bai.batDau(
+                            p.so("ma_bo_de"),
+                            vm.maPhong
+                        )
+                    ) navController.navigate(DuongDan.THI_DAU)
                 }
-            }
-            Button(onClick = {
-                DuLieuMau.batDauBai(DuLieuMau.maBoDeDangLam, thiDau = true)
-                navController.navigate(DuongDan.THI_DAU)
-            }, enabled = DuLieuMau.sanSang && DuLieuMau.soNguoiTrongPhong >= 2,
-                modifier = Modifier.fillMaxWidth()) { Text("Bắt đầu thi đấu") }
-            //Text("Tối đa 50 người. Ở bản thật, chủ phòng và server xác nhận tất cả đã sẵn sàng.")
+            }, modifier = Modifier.fillMaxWidth()) { Text("Vào làm bài thi") }
+            if (p.xau("trang_thai") == "KET_THUC") Button(onClick = {
+                navController.navigate(
+                    DuongDan.XEP_HANG_PHONG
+                )
+            }, modifier = Modifier.fillMaxWidth()) { Text("Xem kết quả trận") }
+            if (vm.loi.isNotBlank()) Text(vm.loi, color = MaterialTheme.colorScheme.error)
         }
     }
 }
