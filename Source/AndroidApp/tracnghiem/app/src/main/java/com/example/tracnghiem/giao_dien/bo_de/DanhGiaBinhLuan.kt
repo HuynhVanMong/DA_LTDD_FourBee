@@ -1,57 +1,41 @@
 package vn.nhom.tracnghiem.giao_dien.bo_de
 
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.navigation.NavHostController
-import vn.nhom.tracnghiem.du_lieu_mau.DanhGia
-import vn.nhom.tracnghiem.du_lieu_mau.DuLieuMau
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import vn.nhom.tracnghiem.api.*
+import vn.nhom.tracnghiem.mo_hinh_man_hinh.*
+import vn.nhom.tracnghiem.du_lieu_mau.*
+import vn.nhom.tracnghiem.dieu_huong.DuongDan
 import vn.nhom.tracnghiem.thanh_phan.KhungManHinh
 
-@Composable
-fun ManHinhDanhGiaBinhLuan(navController: NavHostController, ma: Int) {
-    var binhLuan by remember { mutableStateOf("") }
-    var soSao by remember { mutableStateOf(5) }
-    var thongBao by remember { mutableStateOf("") }
-    val daLam = DuLieuMau.lichSu.any { it.maBoDe == ma }
-    KhungManHinh("Đánh giá và bình luận", navController) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Các đánh giá về bộ đề", style = MaterialTheme.typography.titleLarge)
-            DuLieuMau.danhGia.filter { it.maBoDe == ma }.forEach { dg ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text("${dg.tenNguoi} · ${dg.soSao} / 5 sao", style = MaterialTheme.typography.titleMedium)
-                        Text(dg.noiDung)
-                    }
-                }
-            }
-            HorizontalDivider()
-            Text("Viết đánh giá của bạn", style = MaterialTheme.typography.titleMedium)
-            Text("Chọn số sao:")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                (1..5).forEach { so ->
-                    RadioButton(selected = soSao == so, onClick = { soSao = so })
-                    Text("$so")
-                }
-            }
-            OutlinedTextField(binhLuan, { binhLuan = it }, label = { Text("Nội dung bình luận") },
-                minLines = 3, modifier = Modifier.fillMaxWidth())
-            Button(onClick = {
-                if (!daLam) thongBao = "Cần hoàn thành bộ đề trước khi đánh giá"
-                else if (binhLuan.isBlank()) thongBao = "Hãy nhập nội dung bình luận"
-                else {
-                    DuLieuMau.danhGia.add(DanhGia(ma, DuLieuMau.tenDangNhap, soSao, binhLuan))
-                    binhLuan = ""
-                    thongBao = "Đã lưu bình luận mẫu"
-                }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Gửi đánh giá") }
-            Text(thongBao)
+
+@Composable fun ManHinhDanhGiaBinhLuan(navController:NavHostController,ma:Int){
+    val vm=LocalQuanTri.current;val scope=rememberCoroutineScope()
+    var sao by remember{mutableIntStateOf(5)};var noiDung by remember{mutableStateOf("")};var tb by remember{mutableStateOf("")}
+    LaunchedEffect(ma){vm.taiDanhGia(ma)}
+    KhungManHinh("Đánh giá và bình luận",navController){pad->
+        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text("Đánh giá của học sinh",style=MaterialTheme.typography.titleLarge)
+            vm.danhGia.forEach{d->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
+                Text("${d.xau("ho_ten")} – ${d.so("so_sao")} sao",style=MaterialTheme.typography.titleMedium)
+                Text(d.xau("binh_luan"))
+            }}}
+            Text("Gửi đánh giá (chỉ sau khi đã làm bộ đề)")
+            Row {for(i in 1..5){TextButton(onClick={sao=i}){Text(if(i==sao)"★$i" else "$i")}}}
+            OutlinedTextField(noiDung,{noiDung=it},label={Text("Bình luận")},modifier=Modifier.fillMaxWidth())
+            Button(onClick={scope.launch{tb=if(vm.guiDanhGia(ma,sao,noiDung))"Đã gửi đánh giá" else vm.loi}},modifier=Modifier.fillMaxWidth()){Text("Gửi / cập nhật đánh giá")}
+            if(tb.isNotBlank())Text(tb)
         }
     }
 }

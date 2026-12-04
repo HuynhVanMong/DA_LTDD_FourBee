@@ -9,41 +9,84 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
-import vn.nhom.tracnghiem.du_lieu_mau.DuLieuMau
+import kotlinx.coroutines.launch
+import vn.nhom.tracnghiem.api.PhienDangNhap
 import vn.nhom.tracnghiem.dieu_huong.DuongDan
+import vn.nhom.tracnghiem.mo_hinh_man_hinh.LocalTaiKhoan
 import vn.nhom.tracnghiem.thanh_phan.KhungManHinh
 
 @Composable
 fun ManHinhDangNhap(navController: NavHostController) {
     var email by remember { mutableStateOf("") }
     var matKhau by remember { mutableStateOf("") }
-    KhungManHinh("Đăng nhập", navController, hienQuayLai = false) { khoangCach ->
+    val vm = LocalTaiKhoan.current
+    val scope = rememberCoroutineScope()
+
+    KhungManHinh("Đăng nhập", navController, hienQuayLai = false) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(khoangCach)
-                .verticalScroll(rememberScrollState()).padding(20.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(pad)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("ỨNG DỤNG TRẮC NGHIỆM GIÁO DỤC", style = MaterialTheme.typography.titleLarge)
-            Text("Ôn tập từ Tiểu học đến THPT")
-            OutlinedTextField(email, { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(matKhau, { matKhau = it }, label = { Text("Mật khẩu") },
-                visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-            //Text("Bản giao diện minh họa: hai nút dưới không xác thực mật khẩu.", color = MaterialTheme.colorScheme.error)
+
+            OutlinedTextField(
+                value = email,
+                onValueChange = { email = it },
+                label = { Text("Email hoặc tên đăng nhập") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = matKhau,
+                onValueChange = { matKhau = it },
+                label = { Text("Mật khẩu") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation()
+            )
+
             Button(
                 onClick = {
-                    DuLieuMau.emailDangNhap = email.ifBlank { "hocsinh@example.com" }
-                    navController.navigate(DuongDan.TRANG_CHU) {
-                        popUpTo(DuongDan.DANG_NHAP) { inclusive = true }
+                    scope.launch {
+                        if (vm.dangNhap(email.trim(), matKhau)) {
+                            val dich = if (PhienDangNhap.vaiTro == "ADMIN") {
+                                DuongDan.THONG_KE_ADMIN
+                            } else {
+                                DuongDan.TRANG_CHU
+                            }
+                            navController.navigate(dich) {
+                                popUpTo(DuongDan.DANG_NHAP) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
                     }
-                }, modifier = Modifier.fillMaxWidth()
-            ) { Text("Vào giao diện HỌC SINH") }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !vm.dangTai && email.isNotBlank() && matKhau.isNotBlank()
+            ) {
+                Text(if (vm.dangTai) "Đang đăng nhập..." else "Đăng nhập")
+            }
+
+            if (vm.loi.isNotBlank()) {
+                Text(vm.loi, color = MaterialTheme.colorScheme.error)
+            }
+
+            // Nut kiem tra ket noi KHONG phai nut dang nhap thu hai.
             OutlinedButton(
-                onClick = {
-                    navController.navigate(DuongDan.THONG_KE_ADMIN) {
-                        popUpTo(DuongDan.DANG_NHAP) { inclusive = true }
-                    }
-                }, modifier = Modifier.fillMaxWidth()
-            ) { Text("Vào giao diện ADMIN") }
+                onClick = { scope.launch { vm.kiemTraMayChu() } },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !vm.dangTai
+            ) {
+                Text("Kiểm tra máy chủ Ktor")
+            }
+            if (vm.thongBaoMayChu.isNotBlank()) {
+                Text(vm.thongBaoMayChu, color = MaterialTheme.colorScheme.primary)
+            }
+
             TextButton(onClick = { navController.navigate(DuongDan.DANG_KY) }) {
                 Text("Chưa có tài khoản? Đăng ký")
             }

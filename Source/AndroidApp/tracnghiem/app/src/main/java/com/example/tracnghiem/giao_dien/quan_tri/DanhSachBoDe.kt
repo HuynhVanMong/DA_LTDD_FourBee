@@ -1,56 +1,86 @@
 package vn.nhom.tracnghiem.giao_dien.quan_tri
 
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.navigation.NavHostController
-import vn.nhom.tracnghiem.du_lieu_mau.DuLieuMau
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import vn.nhom.tracnghiem.api.*
+import vn.nhom.tracnghiem.mo_hinh_man_hinh.*
+import vn.nhom.tracnghiem.du_lieu_mau.*
 import vn.nhom.tracnghiem.dieu_huong.DuongDan
 import vn.nhom.tracnghiem.thanh_phan.KhungManHinh
 
+
 @Composable
 fun ManHinhDanhSachBoDe(navController: NavHostController) {
+    val vm = LocalQuanTri.current;
+    val scope = rememberCoroutineScope()
     var tim by remember { mutableStateOf("") }
-    var cap by remember { mutableStateOf("Tất cả") }
-    var kho by remember { mutableStateOf("Tất cả") }
-    val ds = DuLieuMau.boDe.filter { it.congBo }
-        .filter { it.ten.contains(tim, true) }
-        .filter { cap == "Tất cả" || DuLieuMau.layChuDe(it.maChuDe)?.capHoc == cap }
-        .filter { kho == "Tất cả" || it.doKho == kho }
+    var cap by remember { mutableStateOf("") };
+    var kho by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { vm.taiChuDe(); vm.taiBoDe() }
     KhungManHinh("Danh sách bộ đề", navController, hienThanhDuoi = true) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).padding(12.dp)) {
-            OutlinedTextField(tim, { tim = it }, label = { Text("Tìm bộ đề") }, modifier = Modifier.fillMaxWidth())
-            Text("Lọc theo cấp học:")
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                listOf("Tất cả", "Tiểu học", "THCS", "THPT").forEach { muc ->
-                    FilterChip(selected = cap == muc, onClick = { cap = muc }, label = { Text(muc) })
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(pad)
+                .verticalScroll(rememberScrollState())
+                .padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                tim,
+                { tim = it },
+                label = { Text("Tìm tên bộ đề") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text("Lọc cấp học")
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("", "Tiểu học", "THCS", "THPT").forEach { c ->
+                    TextButton(onClick = {
+                        cap = c
+                    }) { Text(if (c == cap) "✓${c.ifEmpty { "Tất cả" }}" else c.ifEmpty { "Tất cả" }) }
                 }
             }
-            Text("Lọc theo độ khó:")
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Tất cả", "Dễ", "Vừa", "Khó").forEach { muc ->
-                    FilterChip(selected = kho == muc, onClick = { kho = muc }, label = { Text(muc) })
+            Text("Lọc độ khó")
+            Row {
+                listOf("", "Dễ", "Vừa", "Khó").forEach { d ->
+                    TextButton(onClick = {
+                        kho = d
+                    }) { Text(if (kho == d) "✓${d.ifEmpty { "Tất cả" }}" else d.ifEmpty { "Tất cả" }) }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                items(ds) { de ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(de.ten, style = MaterialTheme.typography.titleMedium)
-                            Text("${de.maCauHoi.size} câu • ${de.thoiGianPhut} phút • ${de.doKho}")
-                            Text("${de.luotLam} lượt • Điểm trung bình ${de.diemTrungBinh}")
-                            Button(onClick = { navController.navigate(DuongDan.chiTietBoDe(de.ma)) }) { Text("Xem chi tiết") }
+            val ds = DuLieuMau.boDe.filter {
+                it.ten.contains(
+                    tim,
+                    true
+                ) && (cap.isEmpty() || DuLieuMau.layChuDe(it.maChuDe)?.capHoc == cap) && (kho.isEmpty() || it.doKho == kho)
+            }
+            ds.forEach { b ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(b.ten, style = MaterialTheme.typography.titleMedium)
+                        Text("${b.maCauHoi.size} câu – ${b.thoiGianPhut} phút – ${b.luotLam} lượt – điểm TB ${b.diemTrungBinh}")
+                        Button(onClick = { navController.navigate(DuongDan.chiTietBoDe(b.ma)) }) {
+                            Text(
+                                "Xem chi tiết / Làm ngay"
+                            )
                         }
                     }
                 }
             }
+            if (vm.loi.isNotBlank()) Text(vm.loi, color = MaterialTheme.colorScheme.error)
         }
     }
 }

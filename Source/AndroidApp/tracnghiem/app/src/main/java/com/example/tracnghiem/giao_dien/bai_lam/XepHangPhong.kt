@@ -1,59 +1,64 @@
 package vn.nhom.tracnghiem.giao_dien.bai_lam
 
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.navigation.NavHostController
-import vn.nhom.tracnghiem.du_lieu_mau.DuLieuMau
-import vn.nhom.tracnghiem.du_lieu_mau.HangPhong
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import vn.nhom.tracnghiem.api.*
+import vn.nhom.tracnghiem.mo_hinh_man_hinh.*
+import vn.nhom.tracnghiem.du_lieu_mau.*
 import vn.nhom.tracnghiem.dieu_huong.DuongDan
 import vn.nhom.tracnghiem.thanh_phan.KhungManHinh
 
+
 @Composable
 fun ManHinhXepHangPhong(navController: NavHostController) {
-    val n = DuLieuMau.soNguoiTrongPhong.coerceIn(2, 50)
-    val dsMinhHoa = DuLieuMau.xepHangPhong.take(n) +
-        (4..n).map { HangPhong("Học sinh $it", (5 - it).coerceAtLeast(0), 220 + 5 * it) }
-    val ds = dsMinhHoa.sortedWith(compareByDescending<HangPhong> { it.soCauDung }.thenBy { it.thoiGianGiay })
-    KhungManHinh("Xếp hạng phòng thi", navController) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).padding(12.dp)) {
-            Text("Xếp theo số câu đúng, rồi thời gian nhanh hơn", style = MaterialTheme.typography.titleMedium)
-            Text("Phòng ${DuLieuMau.maPhong} • $n người (dữ liệu minh họa)")
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(ds) { viTri, nguoi ->
-                    val hang = viTri + 1
-                    val diem = when {
-                        n == 2 && hang == 1 -> "+10"
-                        n == 2 && hang == 2 -> "-5"
-                        n == 3 && hang == 1 -> "+15"
-                        n == 3 && hang == 3 -> "-15"
-                        n == 3 -> "0"
-                        hang == 1 -> "+20"
-                        hang == 2 -> "+10"
-                        hang == 3 -> "+5"
-                        hang == n -> "-15"
-                        else -> "0"
+    val vm = LocalThiDau.current
+    LaunchedEffect(vm.maPhong) {
+        while (true) {
+            vm.taiXepHangPhong(); if (vm.xepHangPhong.isNotEmpty()) break; delay(2500)
+        }
+    }
+    KhungManHinh("Kết quả xếp hạng phòng", navController) { pad ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(pad)
+                .verticalScroll(rememberScrollState())
+                .padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Xếp hạng theo số câu đúng, rồi thời gian nhanh hơn")
+            vm.xepHangPhong.forEach { r ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(
+                            "Hạng ${r.so("hang_thi")}: ${r.xau("ho_ten")}",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text("${r.so("so_cau_dung")} câu đúng • ${r.soLon("thoi_gian_hoan_thanh_ms") / 1000} giây")
+                        Text("Điểm tích lũy: ${r.so("bien_dong_thuc_te")} (số dư: ${r.so("so_du_sau")})")
                     }
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text("Hạng $hang. ${nguoi.ten}", style = MaterialTheme.typography.titleMedium)
-                            Text("Đúng ${nguoi.soCauDung} câu • ${nguoi.thoiGianGiay} giây • $diem điểm dự kiến")
-                        }
-                    }
-                }
-                item {
-                    Text("Thang điểm chỉ để xem UI. Cộng/trừ thật, xử lý hòa và không âm điểm cần làm trên server.")
-                    Button(onClick = { navController.navigate(DuongDan.XEP_HANG_THANG) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Xem bảng xếp hạng tháng")
-                    }
-                    OutlinedButton(onClick = { navController.navigate(DuongDan.TRANG_CHU) }, modifier = Modifier.fillMaxWidth()) { Text("Về trang chủ") }
                 }
             }
+            if (vm.xepHangPhong.isEmpty()) Text("Đang chờ mọi người hoàn tất hoặc hết thời gian...")
+            Button(
+                onClick = { navController.navigate(DuongDan.XEP_HANG_THANG) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Bảng xếp hạng tháng") }
+            OutlinedButton(
+                onClick = { navController.navigate(DuongDan.TRANG_CHU) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Về trang chủ") }
+            if (vm.loi.isNotBlank()) Text(vm.loi, color = MaterialTheme.colorScheme.error)
         }
     }
 }
